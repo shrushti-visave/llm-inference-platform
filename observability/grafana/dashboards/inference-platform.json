@@ -1,0 +1,26 @@
+{
+  "annotations": {"list": []},
+  "editable": true,
+  "fiscalYearStartMonth": 0,
+  "graphTooltip": 0,
+  "id": null,
+  "links": [],
+  "panels": [
+    {"datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}, "fieldConfig": {"defaults": {"unit": "reqps"}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 0, "y": 0}, "id": 1, "targets": [{"expr": "sum(rate(inference_gateway_requests_total[5m]))", "legendFormat": "requests/s", "refId": "A"}], "title": "Gateway request rate", "type": "timeseries"},
+    {"datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}, "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 12, "y": 0}, "id": 2, "targets": [{"expr": "histogram_quantile(0.95, sum by (le) (rate(inference_gateway_request_duration_seconds_bucket[5m])))", "legendFormat": "gateway p95", "refId": "A"}], "title": "End-to-end request latency P95", "type": "timeseries"},
+    {"datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}, "fieldConfig": {"defaults": {"unit": "s"}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 0, "y": 8}, "id": 3, "targets": [{"expr": "histogram_quantile(0.95, sum by (le) (rate(inference_gateway_stream_ttft_seconds_bucket[5m])))", "legendFormat": "TTFT p95", "refId": "A"}], "title": "Streaming time to first token P95", "type": "timeseries"},
+    {"datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}, "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 12, "y": 8}, "id": 4, "targets": [{"expr": "inference_gateway_inflight_requests", "legendFormat": "in-flight", "refId": "A"}], "title": "In-flight requests", "type": "timeseries"},
+    {"datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}, "fieldConfig": {"defaults": {"unit": "percent", "min": 0, "max": 100}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 0, "y": 16}, "id": 5, "targets": [{"expr": "inference_gateway_gpu_utilization_percent", "legendFormat": "GPU {{gpu}}", "refId": "A"}], "title": "GPU utilization", "type": "timeseries"},
+    {"datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}, "fieldConfig": {"defaults": {"unit": "bytes"}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 12, "y": 16}, "id": 6, "targets": [{"expr": "inference_gateway_gpu_memory_used_mib * 1048576", "legendFormat": "GPU {{gpu}}", "refId": "A"}], "title": "GPU memory used", "type": "timeseries"},
+    {"datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}, "fieldConfig": {"defaults": {"unit": "tokens/s"}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 0, "y": 24}, "id": 7, "targets": [{"expr": "sum by (model) (rate(inference_gateway_output_tokens_total[5m]))", "legendFormat": "{{model}}", "refId": "A"}], "title": "Generated output tokens/s", "type": "timeseries"},
+    {"datasource": {"type": "prometheus", "uid": "${DS_PROMETHEUS}"}, "fieldConfig": {"defaults": {"unit": "short"}, "overrides": []}, "gridPos": {"h": 8, "w": 12, "x": 12, "y": 24}, "id": 8, "targets": [{"expr": "sum by (reason) (increase(inference_gateway_rejected_total[5m]))", "legendFormat": "{{reason}}", "refId": "A"}], "title": "Gateway rejections (5m)", "type": "timeseries"}
+  ],
+  "refresh": "10s",
+  "schemaVersion": 39,
+  "tags": ["llm-inference", "vllm"],
+  "templating": {"list": [{"current": {}, "hide": 0, "includeAll": false, "label": "Prometheus", "multi": false, "name": "DS_PROMETHEUS", "options": [], "query": "prometheus", "refresh": 1, "type": "datasource"}]},
+  "time": {"from": "now-30m", "to": "now"},
+  "title": "Self-Hosted LLM Inference Platform",
+  "uid": "selfhosted-llm-inference",
+  "version": 1
+}

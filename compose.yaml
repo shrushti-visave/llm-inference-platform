@@ -1,0 +1,103 @@
+services:
+  vllm:
+    image: vllm/vllm-openai:${VLLM_IMAGE_TAG:?set a tested vLLM image tag in .env}
+    command:
+      - --model
+      - ${MODEL_ID:?set a Hugging Face model ID in .env}
+      - --revision
+      - ${MODEL_REVISION:?set an immutable Hugging Face commit SHA in .env}
+      - --served-model-name
+      - ${SERVED_MODEL_NAME:-qwen-1.5b-instruct}
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --dtype
+      - half
+      - --max-model-len
+      - "8192"
+      - --gpu-memory-utilization
+      - "0.85"
+      - --api-key
+      - ${VLLM_API_KEY:-EMPTY}
+    ports:
+      - "127.0.0.1:8000:8000"
+    shm_size: 1gb
+    volumes:
+      - huggingface-cache:/root/.cache/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 120s
+    restart: unless-stopped
+
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    environment:
+      VLLM_URL: http://vllm:8000
+      VLLM_API_KEY: ${VLLM_API_KEY:-EMPTY}
+      GATEWAY_API_KEY: ${GATEWAY_API_KEY:-}
+      ALLOWED_MODELS: ${SERVED_MODEL_NAME:-qwen-1.5b-instruct}
+      MAX_INFLIGHT: ${MAX_INFLIGHT:-8}
+      RATE_LIMIT_PER_MINUTE: ${RATE_LIMIT_PER_MINUTE:-120}
+    ports:
+      - "127.0.0.1:8081:8081"
+    depends_on:
+      vllm:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8081/health/ready', timeout=5)"]
+      interval: 10s
+      timeout: 7s
+      retries: 10
+      start_period: 10s
+    restart: unless-stopped
+
+  prometheus:
+    image: prom/prometheus:${PROMETHEUS_IMAGE_TAG:?set a tested Prometheus image tag in .env}
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --web.listen-address=0.0.0.0:9090
+    ports:
+      - "127.0.0.1:9090:9090"
+    volumes:
+      - ./observability/prometheus.docker.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    depends_on:
+      gateway:
+        condition: service_healthy
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:${GRAFANA_IMAGE_TAG:?set a tested Grafana image tag in .env}
+    environment:
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER:-admin}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:?set a Grafana admin password in .env}
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./observability/grafana/provisioning/dashboards/provider.yaml:/etc/grafana/provisioning/dashboards/provider.yaml:ro
+      - ./observability/grafana/provisioning/datasources/prometheus.docker.yaml:/etc/grafana/provisioning/datasources/prometheus.yaml:ro
+      - ./observability/grafana/dashboards/inference-platform.json:/var/lib/grafana/dashboards/inference-platform.json:ro
+    depends_on:
+      prometheus:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  huggingface-cache:
+  prometheus-data:
+  grafana-data:
